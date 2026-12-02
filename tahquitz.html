@@ -2274,6 +2274,12 @@ window.DASH = window.DASH || {};
         ctx.moveTo(A.left - len, px(Y0)); ctx.lineTo(A.left, px(Y0));
       }
       ctx.stroke();
+      if (o.matchWeek != null) {                   // the week a prior season reached today's count (DR-20261202-pace-chart-lead-tick)
+        const X0 = x.getPixelForValue(o.matchWeek);
+        if (isFinite(X0) && X0 >= A.left && X0 <= A.right + 1) {
+          ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(Math.round(X0), A.bottom); ctx.lineTo(Math.round(X0), A.bottom + 9); ctx.stroke(); ctx.lineWidth = 1;
+        }
+      }
       if (o.track != null && o.track >= y.min && o.track <= y.max) {
         const Y0 = px(y.getPixelForValue(o.track)), X1 = x.getPixelForValue(o.trackWeek);
         if (isFinite(X1) && X1 > A.left) {
@@ -2367,6 +2373,12 @@ window.DASH = window.DASH || {};
           const markInk = (X ? !T.dark() : !!th.paper) ? "#000000" : ink;
           const opens = String(T.sm(ctx, m.cs).opens || ""), asOf = String(T.sm(ctx, m.cs).asOf || ctx.data.asOf || "");
           const tracked = T.vis(ctx).includes(m.cs) && m.curArr && /^\d{4}-/.test(opens) && asOf >= `${opens.slice(0, 4)}-10-01`;
+          // the first later week in which a shown prior season, behind today, had reached today's count
+          let matchWeek = null;
+          if (tracked) {
+            const now = T.valAt(m.curArr, m.cut), behind = T.hist(ctx).map(y => m.wc[y]).filter(a => a && (T.valAt(a, m.cut) || 0) < now);
+            for (let w = m.cut + 1; w <= end && matchWeek == null; w++) if (behind.some(a => w < a.length && a[w] >= now)) matchWeek = w;
+          }
           const cfg = h.line({
             labels: grid.map(String), series,
             x: { title: "Weeks since registration opened (Aug 1)" },
@@ -2378,7 +2390,7 @@ window.DASH = window.DASH || {};
                 projZone: m.proj ? { cut: m.cut, tint: th.paper && !T.dark() ? null : D.hexA(curColor, 0.06), line: D.hexA(curColor, 0.6), ink, font: th.font || "sans-serif", label: "PROJECTION →" } : {},
                 pendingGlow: { on: m.on && !X && !th.paper, color: "rgba(255,255,255,.75)" },
                 axisMarks: { ink: markInk, card: X ? X.card : ((th.surface || {}).card || null), font: th.font || "sans-serif", weeks: end, step: 25,
-                  track: tracked ? T.valAt(m.curArr, m.cut) : null, trackWeek: m.cut, guide: D.hexA(curColor, 0.7) },
+                  track: tracked ? T.valAt(m.curArr, m.cut) : null, trackWeek: m.cut, matchWeek, guide: D.hexA(curColor, 0.7) },
                 tooltip: { itemSort: (a, b) => {
                   const rank = it => it.dataset._proj || it.dataset._band ? 1 : 0, ra = rank(a), rb = rank(b);
                   if (ra !== rb) return ra - rb;                       // seasons above the projection block
