@@ -2252,6 +2252,45 @@ window.DASH = window.DASH || {};
     }
   };
 
+  /* Axis marks for the pace chart (DR-20261202-pace-chart-axis-marks): a small tick per week on x, one per 25
+     on y, and a tracker on the left axis at the current season's confirmed count - a mark on the axis line,
+     the number just left of it and a thin guide across to the season's current point. Colours come with the
+     options, resolved when the chart is built, so an export gets its own paper's ink. */
+  const axisMarks = {
+    id: "axisMarks",
+    afterDraw(chart, _a, o) {
+      if (!o || !o.ink) return;
+      const { ctx, chartArea: A, scales: { x, y } } = chart; if (!x || !y) return;
+      const px = v => Math.round(v) + 0.5, len = o.len || 4;
+      ctx.save(); ctx.strokeStyle = o.ink; ctx.lineWidth = 1; ctx.setLineDash([]);
+      ctx.beginPath();
+      for (let w = 0; w <= (o.weeks || 0); w++) {
+        const X0 = x.getPixelForValue(w); if (!isFinite(X0) || X0 < A.left - 1 || X0 > A.right + 1) continue;
+        ctx.moveTo(px(X0), A.bottom); ctx.lineTo(px(X0), A.bottom + len);
+      }
+      const step = o.step || 25;
+      for (let v = Math.ceil(y.min / step) * step; v <= y.max; v += step) {
+        const Y0 = y.getPixelForValue(v); if (!isFinite(Y0) || Y0 < A.top - 1 || Y0 > A.bottom + 1) continue;
+        ctx.moveTo(A.left - len, px(Y0)); ctx.lineTo(A.left, px(Y0));
+      }
+      ctx.stroke();
+      if (o.track != null && o.track >= y.min && o.track <= y.max) {
+        const Y0 = px(y.getPixelForValue(o.track)), X1 = x.getPixelForValue(o.trackWeek);
+        if (isFinite(X1) && X1 > A.left) {
+          ctx.strokeStyle = o.guide || o.ink; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.moveTo(A.left, Y0); ctx.lineTo(X1, Y0); ctx.stroke(); ctx.setLineDash([]);
+        }
+        ctx.strokeStyle = o.ink; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(A.left - 7, Y0); ctx.lineTo(A.left + 7, Y0); ctx.stroke();
+        const text = D.fmtInt(o.track); ctx.font = `700 12px ${o.font || "sans-serif"}`; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        const tw = ctx.measureText(text).width, tx = A.left - 10;
+        if (o.card) { ctx.fillStyle = o.card; ctx.fillRect(tx - tw - 3, Y0 - 9, tw + 6, 18); }   // stays readable over an axis label
+        ctx.fillStyle = o.ink; ctx.fillText(text, tx, Y0 + 0.5);
+      }
+      ctx.restore();
+    }
+  };
+
   function model(ctx) {
     const wc = ctx.data.weeklyCum || {}, cs = T.cur(ctx), cut = T.cutWeek(ctx), curArr = wc[cs];
     const P = T.pending(ctx), on = T.pendingOn(ctx);
@@ -2324,6 +2363,10 @@ window.DASH = window.DASH || {};
             }
           }
           const ink = X ? X.ink : ((th.text || {}).primary || "#ffffff");
+          // black on light paper; on the dark page and the dark export black would not show (DR-20261202-pace-chart-axis-marks)
+          const markInk = (X ? !T.dark() : !!th.paper) ? "#000000" : ink;
+          const opens = String(T.sm(ctx, m.cs).opens || ""), asOf = String(T.sm(ctx, m.cs).asOf || ctx.data.asOf || "");
+          const tracked = T.vis(ctx).includes(m.cs) && m.curArr && /^\d{4}-/.test(opens) && asOf >= `${opens.slice(0, 4)}-10-01`;
           const cfg = h.line({
             labels: grid.map(String), series,
             x: { title: "Weeks since registration opened (Aug 1)" },
@@ -2334,6 +2377,8 @@ window.DASH = window.DASH || {};
               plugins: {
                 projZone: m.proj ? { cut: m.cut, tint: th.paper && !T.dark() ? null : D.hexA(curColor, 0.06), line: D.hexA(curColor, 0.6), ink, font: th.font || "sans-serif", label: "PROJECTION →" } : {},
                 pendingGlow: { on: m.on && !X && !th.paper, color: "rgba(255,255,255,.75)" },
+                axisMarks: { ink: markInk, card: X ? X.card : ((th.surface || {}).card || null), font: th.font || "sans-serif", weeks: end, step: 25,
+                  track: tracked ? T.valAt(m.curArr, m.cut) : null, trackWeek: m.cut, guide: D.hexA(curColor, 0.7) },
                 tooltip: { itemSort: (a, b) => {
                   const rank = it => it.dataset._proj || it.dataset._band ? 1 : 0, ra = rank(a), rb = rank(b);
                   if (ra !== rb) return ra - rb;                       // seasons above the projection block
@@ -2347,7 +2392,7 @@ window.DASH = window.DASH || {};
           series.forEach((s, i) => { ["_pending", "_band", "_proj"].forEach(k => { if (s[k]) cfg.data.datasets[i][k] = true; }); });
           // shade between the band edges: +1σ fills down to the −1σ line drawn just before it
           cfg.data.datasets.forEach((ds, i) => { if (ds.label === "Projection +1σ") { ds.fill = i - 1 >= 0 ? "-1" : false; ds.backgroundColor = D.hexA(curColor, 0.14); } });
-          cfg.plugins = [projZone, pendingGlow];
+          cfg.plugins = [projZone, pendingGlow, axisMarks];
           return cfg;
         }
       }
