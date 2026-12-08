@@ -130,6 +130,15 @@ dialog.picker .pk-s { display: block; color: var(--muted); font-size: 13px; marg
 dialog.picker .pk-b { font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--text2); }
 dialog.picker .pk-b.live { color: var(--good); }
 dialog.picker .pk-foot { margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+/* The save window: a file offered where the page may not download it (80-export.js). */
+dialog.saveas { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(900px, 94vw); max-height: 90vh; background: var(--card); color: var(--text); }
+dialog.saveas::backdrop { background: rgba(0,0,0,.55); }
+dialog.saveas .dh { padding: 12px 14px; border-bottom: 1px solid var(--border); word-break: break-all; }
+dialog.saveas .sa-body { padding: 12px 14px; }
+dialog.saveas img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+dialog.saveas textarea { width: 100%; height: 40vh; font: 12px/1.4 ui-monospace, Consolas, monospace; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; white-space: pre; }
+dialog.saveas .sa-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+dialog.saveas .sa-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 0 14px 14px; }
 
 /* Pills, buttons, selects, legend chips. */
 .pills { display: inline-flex; gap: 4px; flex-wrap: wrap; }

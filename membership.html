@@ -132,6 +132,15 @@ dialog.picker .pk-s { display: block; color: var(--muted); font-size: 13px; marg
 dialog.picker .pk-b { font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--text2); }
 dialog.picker .pk-b.live { color: var(--good); }
 dialog.picker .pk-foot { margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+/* The save window: a file offered where the page may not download it (80-export.js). */
+dialog.saveas { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(900px, 94vw); max-height: 90vh; background: var(--card); color: var(--text); }
+dialog.saveas::backdrop { background: rgba(0,0,0,.55); }
+dialog.saveas .dh { padding: 12px 14px; border-bottom: 1px solid var(--border); word-break: break-all; }
+dialog.saveas .sa-body { padding: 12px 14px; }
+dialog.saveas img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+dialog.saveas textarea { width: 100%; height: 40vh; font: 12px/1.4 ui-monospace, Consolas, monospace; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; white-space: pre; }
+dialog.saveas .sa-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+dialog.saveas .sa-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 0 14px 14px; }
 
 /* Pills, buttons, selects, legend chips. */
 .pills { display: inline-flex; gap: 4px; flex-wrap: wrap; }
@@ -306,7 +315,7 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   <div>Long Beach Area Council · Membership · Data changed <span id="fChanged">—</span> · Inbox sorted <span id="fSorted">—</span> · <span id="fPublished">—</span></div>
   <div style="margin-top:6px"><button class="btn" type="button" data-view-export="light">⤓ Export this view (PNG)</button> <button class="btn" type="button" data-view-export="dark">dark</button> <button class="btn" type="button" data-open-index=""># Chart index</button></div>
   <div id="repairNote" class="hidden" style="margin-top:6px;color:var(--warn)"></div>
-  <div style="margin-top:8px"><code>build 2026-12-08-4e97e1c5 · core c42b bceb fbf7 · data d9a2 ea41 1c1a · Chart.js 4.4.0</code></div>
+  <div style="margin-top:8px"><code>build 2026-12-08-4e97e1c5 · core 1006 1c07 115f · data d9a2 ea41 1c1a · Chart.js 4.4.0</code></div>
 </footer>
 <script>/*!
  * Chart.js v4.4.0
@@ -1454,8 +1463,43 @@ window.DASH = window.DASH || {};
     if (model.rows.length > rows.length) { g.fillStyle = p.muted; g.font = `${Math.max(11, fs - 1)}px ${FONT}`; g.textAlign = "left"; g.fillText(`+${model.rows.length - rows.length} more — see CSV`, x + 8, y + rowH * (rows.length + 1.5) + 6); }
     return rowH * (rows.length + 2);
   }
+  /* Hand a finished file to the person. A page shown inside another app's frame (Archivore's workspace
+     Preview or Screens tab) may be barred from downloading, and a barred download fails without a word, so
+     there the file is also offered in a small window: the picture to right-click or long-press and save,
+     or the CSV to copy, with a Download button that works wherever the frame allows it. */
+  const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  function fire(href, name) { const a = D.el("a", { href, download: name }); document.body.append(a); a.click(); a.remove(); }
+  function flashBtn(btn, text) { btn.textContent = text; setTimeout(() => { btn.textContent = btn.dataset.label; }, 1800); }
+  function copyText(text, btn) {
+    const old = () => { const ta = D.el("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* not allowed */ } ta.remove();
+      flashBtn(btn, ok ? "Copied" : "Copy not allowed here"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => flashBtn(btn, "Copied"), old); else old();
+  }
+  function offer(name, href, body, copy) {
+    const dlg = D.el("dialog", { class: "saveas", "aria-label": "Save " + name });
+    const close = D.el("button", { class: "btn", type: "button", text: "Close", onclick: () => dlg.close() });
+    const dl = D.el("button", { class: "btn", type: "button", text: "Download", onclick: () => fire(href, name) });
+    const btns = [dl]; if (copy) btns.push(copy); btns.push(close);
+    dlg.append(D.el("div", { class: "dh" }, [D.el("b", { text: name })]), body, D.el("div", { class: "sa-btns" }, btns));
+    dlg.addEventListener("close", () => dlg.remove());
+    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg); dlg.showModal();
+  }
   function save(canvas, name) {
-    const done = blob => { const url = URL.createObjectURL(blob); const a = D.el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); };
+    if (framed) {
+      const url = canvas.toDataURL("image/png");
+      const body = D.el("div", { class: "sa-body" }, [D.el("img", { src: url, alt: name }),
+        D.el("p", { class: "sa-note", text: "If Download does nothing here, right-click the picture and choose Save image as, or on a phone press and hold it." })]);
+      let copy = null;
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        copy = D.el("button", { class: "btn", type: "button", text: "Copy image" }); copy.dataset.label = "Copy image";
+        copy.onclick = () => canvas.toBlob(b => navigator.clipboard.write([new window.ClipboardItem({ "image/png": b })])
+          .then(() => flashBtn(copy, "Copied"), () => flashBtn(copy, "Copy not allowed here")), "image/png");
+      }
+      return offer(name, url, body, copy);
+    }
+    const done = blob => { const url = URL.createObjectURL(blob); fire(url, name); setTimeout(() => URL.revokeObjectURL(url), 5000); };
     if (canvas.toBlob) canvas.toBlob(done, "image/png"); else window.open(canvas.toDataURL("image/png"));
   }
   const fileStem = (code, card, dark) =>
@@ -1526,8 +1570,17 @@ window.DASH = window.DASH || {};
     const card = D.cardById(code); const model = card.kind === "table" ? (D.built[code] && D.built[code].model) : D.chartModel(code);
     if (!model) return;
     const lines = [model.columns.map(c => csvCell(c.label)).join(",")].concat(model.rows.map(r => model.columns.map(c => csvCell(r[c.key])).join(",")));
-    const blob = new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob); const a = D.el("a", { href: url, download: fileStem(code, card) + ".csv" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const text = lines.join("\r\n") + "\r\n", name = fileStem(code, card) + ".csv";
+    if (framed) {
+      const copy = D.el("button", { class: "btn", type: "button", text: "Copy all" }); copy.dataset.label = "Copy all";
+      copy.onclick = () => copyText(text, copy);
+      const box = D.el("textarea", { readonly: "", "aria-label": "CSV text" }); box.value = text;
+      const body = D.el("div", { class: "sa-body" }, [box,
+        D.el("p", { class: "sa-note", text: `${model.rows.length} rows. If Download does nothing here, use Copy all and paste into Excel or Google Sheets.` })]);
+      return offer(name, "data:text/csv;charset=utf-8," + encodeURIComponent("\ufeff" + text), body, copy);
+    }
+    const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob); fire(url, name); setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 })(window.DASH);
 
