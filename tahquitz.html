@@ -2346,6 +2346,23 @@ window.DASH = window.DASH || {};
         if (o.card) { ctx.fillStyle = o.card; ctx.fillRect(tx - tw - 3, Y0 - 9, tw + 6, 18); }   // stays readable over an axis label
         ctx.fillStyle = o.ink; ctx.fillText(text, tx, Y0 + 0.5);
       }
+      // the projected close on the left axis (DR-20261215-pace-chart-projection-ticks): thin 50% grey marks at
+      // -1 and +1 sigma with no number, then the mean's mark in ink with its number, regular weight
+      const P = o.proj, onAxis = v => v != null && v >= y.min && v <= y.max;
+      if (P) {
+        ctx.strokeStyle = "rgba(128,128,128,0.5)"; ctx.lineWidth = 1; ctx.beginPath();
+        [P.lo, P.up].filter(onAxis).forEach(v => { const Y0 = px(y.getPixelForValue(v)); ctx.moveTo(A.left - 7, Y0); ctx.lineTo(A.left + 7, Y0); });
+        ctx.stroke();
+        if (onAxis(P.mu)) {
+          const Y0 = px(y.getPixelForValue(P.mu));
+          ctx.strokeStyle = o.ink; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(A.left - 7, Y0); ctx.lineTo(A.left + 7, Y0); ctx.stroke();
+          const text = D.fmtInt(P.mu); ctx.font = `400 12px ${o.font || "sans-serif"}`; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+          const tw = ctx.measureText(text).width, tx = A.left - 10;
+          if (o.card) { ctx.fillStyle = o.card; ctx.fillRect(tx - tw - 3, Y0 - 9, tw + 6, 18); }
+          ctx.fillStyle = o.ink; ctx.fillText(text, tx, Y0 + 0.5);
+        }
+      }
       ctx.restore();
     }
   };
@@ -2443,7 +2460,8 @@ window.DASH = window.DASH || {};
                 projZone: m.proj ? { cut: m.cut, tint: th.paper && !T.dark() ? null : D.hexA(curColor, 0.06), line: D.hexA(curColor, 0.6), ink, font: th.font || "sans-serif", label: "PROJECTION →" } : {},
                 pendingGlow: { on: m.on && !X && !th.paper, color: "rgba(255,255,255,.75)" },
                 axisMarks: { ink: markInk, card: X ? X.card : ((th.surface || {}).card || null), font: th.font || "sans-serif", weeks: end, step: 25,
-                  track: tracked ? T.valAt(m.curArr, m.cut) : null, trackWeek: m.cut, matchWeek, guide: D.hexA(curColor, 0.7) },
+                  track: tracked ? T.valAt(m.curArr, m.cut) : null, trackWeek: m.cut, matchWeek, guide: D.hexA(curColor, 0.7),
+                  proj: m.proj ? { mu: m.proj.mu, lo: m.proj.lo, up: m.proj.up } : null },
                 tooltip: { itemSort: (a, b) => {
                   const rank = it => it.dataset._proj || it.dataset._band ? 1 : 0, ra = rank(a), rb = rank(b);
                   if (ra !== rb) return ra - rb;                       // seasons above the projection block
