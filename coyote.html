@@ -206,6 +206,11 @@ input.num { border: 1px solid var(--border); background: var(--card); color: var
 .card.panels-2.tall .plot { height: 250px; }
 .card.panels-2.xtall .plot { height: 300px; }
 .card.panels-2 .plot + .plot { margin-top: 2px; border-top: 1px dashed var(--border); padding-top: 4px; }
+/* three or more panels: small multiples in a grid (three across, two on a tablet, one on a phone) */
+.card.panels-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; align-content: start; }
+.card.panels-grid > :not(.plot) { grid-column: 1 / -1; }
+.card.panels-grid .plot { height: 260px; margin-top: 10px; }
+.card.panels-grid.show-table .plot { display: none; }
 .visual { margin-top: 8px; overflow-x: auto; }
 .cf { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 .cf .stamp { font-size: 11.5px; color: var(--muted); }
@@ -242,6 +247,7 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   .grid { grid-template-columns: 1fr; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hdr .dates { text-align: left; width: 100%; }
+  .card.panels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   body { font-size: 14px; }
@@ -258,6 +264,8 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   .card.xtall .plot { height: 420px; }
   .card.panels-2 .plot, .card.panels-2.tall .plot { height: 200px; }
   .card.panels-2.xtall .plot { height: 240px; }
+  .card.panels-grid { grid-template-columns: minmax(0, 1fr); }
+  .card.panels-grid .plot { height: 250px; }
   .card { padding: 10px 10px 6px; }
   .card h2 { font-size: 14.5px; }
   .kpi .v { font-size: 22px; }
@@ -311,7 +319,7 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   <div>Long Beach Area Council · Camp Coyote · Data changed <span id="fChanged">—</span> · Inbox sorted <span id="fSorted">—</span> · <span id="fPublished">—</span></div>
   <div style="margin-top:6px"><button class="btn" type="button" data-view-export="light">⤓ Export this view (PNG)</button> <button class="btn" type="button" data-view-export="dark">dark</button> <button class="btn" type="button" data-open-index=""># Chart index</button></div>
   <div id="repairNote" class="hidden" style="margin-top:6px;color:var(--warn)"></div>
-  <div style="margin-top:8px"><code>build 2026-12-17-b05b55c3 · core 7c32 0d54 5701 · data b05b 55c3 1097 · Chart.js 4.4.0</code></div>
+  <div style="margin-top:8px"><code>build 2026-12-17-b05b55c3 · core e6b2 bf62 e4b1 · data b05b 55c3 1097 · Chart.js 4.4.0</code></div>
 </footer>
 <script>/*!
  * Chart.js v4.4.0
@@ -1404,10 +1412,30 @@ window.DASH = window.DASH || {};
     g.textAlign = "right"; g.fillText(opts.footRight, width - L.pad, height - 18);
   }
   const footLeft = code => `${D.site.council || ""}${D.site.council ? " · " : ""}${D.manifest.title}${code ? ` · Chart ${code}` : ""}`;
+  /* The legend of a grid of panels, drawn once: in the first empty cell, else across the foot of the
+     last row. Every label of every panel, in the order the page's legend shows them. */
+  function gridLegend(g, cfgs, cols, rows, pw, ph, p) {
+    const seen = [];
+    cfgs.forEach(cfg => cfg.data.datasets.forEach(ds => { if (!ds._nolegend && !ds.hidden && !seen.some(x => x.label === ds.label)) seen.push(ds); }));
+    if (seen.length < 2) return;
+    const n = cfgs.length, free = n < cols * rows;
+    const x0 = (free ? (n % cols) * pw : 0) + 24, y0 = (free ? (rows - 1) * ph : rows * ph - 30) + 34;
+    g.save(); g.scale(DPR, DPR); g.textBaseline = "middle"; g.font = `15px ${FONT}`;
+    seen.forEach((ds, i) => {
+      const c = typeof ds.borderColor === "string" ? ds.borderColor : (typeof ds.backgroundColor === "string" ? ds.backgroundColor : p.ink);
+      const x = free ? x0 : x0 + i * Math.floor((cols * pw - 48) / seen.length), y = free ? y0 + i * 26 : y0;
+      g.strokeStyle = c; g.lineWidth = 3; g.setLineDash(ds.borderDash && ds.borderDash.length ? [5, 3] : []);
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 26, y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = p.ink; g.fillText(ds.label, x + 34, y);
+    });
+    g.restore();
+  }
   /* `zoom` draws the plot enlarged as a whole - text, lines and points together - by laying it out on a
      smaller canvas at a higher pixel ratio; the image returned is still w x h at DPR. */
   function renderOffscreen(code, dark, w, h, zoom) {
-    const b = D.built[code]; const p = paper(dark); const z = zoom || 1;
+    const b = D.built[code]; const p = paper(dark);
+    const many = (b.cfgs || [b.cfg]).length > 2;            // a grid of small panels: one shared legend, less zoom
+    const z = many ? Math.min(zoom || 1, 1.1) : (zoom || 1);
     D._export = { grid: p.grid, axis: p.axis, ink: p.ink, muted: p.muted, series: p.series, card: p.bg };
     let cfgs;
     try {
@@ -1417,7 +1445,7 @@ window.DASH = window.DASH || {};
         const live = (b.charts || [b.chart])[pi];
         cfg.data.datasets.forEach((ds, i) => { if (hidden[ds.label] || (live && !live.isDatasetVisible(i))) ds.hidden = true; });
         cfg.options.responsive = false; cfg.options.animation = false; cfg.options.devicePixelRatio = DPR * z; cfg.options.color = p.ink;
-        cfg.options.plugins.legend = { display: cfg.data.datasets.filter(d => !d._nolegend).length > 1, position: "top", align: "end",
+        cfg.options.plugins.legend = { display: !many && cfg.data.datasets.filter(d => !d._nolegend).length > 1, position: "top", align: "end",
           labels: { color: p.ink, usePointStyle: true, boxWidth: 8, boxHeight: 8, font: { size: 12 },
                   sort: (a, b) => a.datasetIndex - b.datasetIndex } };   // the page's legend order, not the drawing order
         cfg.options.plugins.tooltip = { enabled: false };
@@ -1428,16 +1456,19 @@ window.DASH = window.DASH || {};
       });
     } finally { D._export = null; }
     const img = document.createElement("canvas"); img.width = w * DPR; img.height = h * DPR;
-    const ph = Math.floor(h / cfgs.length);
+    // two panels stack; three or more lay out as a grid, as they do on the page
+    const cols = cfgs.length > 2 ? Math.ceil(cfgs.length / 2) : 1, rows = Math.ceil(cfgs.length / cols);
+    const pw = Math.floor(w / cols), ph = Math.floor(h / rows);
     cfgs.forEach((cfg, pi) => {
       const cv = document.createElement("canvas");
-      const cw = Math.round(w / z), chh = Math.round(ph / z);
+      const cw = Math.round(pw / z), chh = Math.round(ph / z);
       cv.width = cw; cv.height = chh;                          // CSS pixels: Chart.js applies the ratio
       cv.style.width = cw + "px"; cv.style.height = chh + "px";
       const ch = new window.Chart(cv, cfg);
-      img.getContext("2d").drawImage(cv, 0, pi * ph * DPR, w * DPR, ph * DPR);
+      img.getContext("2d").drawImage(cv, (pi % cols) * pw * DPR, Math.floor(pi / cols) * ph * DPR, pw * DPR, ph * DPR);
       ch.destroy();
     });
+    if (many) gridLegend(img.getContext("2d"), cfgs, cols, rows, pw, ph, p);
     return img;
   }
   /* `opt`: a row limit (the whole-tab export's small tables), or {height} to fill a slide's body: rows

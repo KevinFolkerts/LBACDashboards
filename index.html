@@ -204,6 +204,11 @@ input.num { border: 1px solid var(--border); background: var(--card); color: var
 .card.panels-2.tall .plot { height: 250px; }
 .card.panels-2.xtall .plot { height: 300px; }
 .card.panels-2 .plot + .plot { margin-top: 2px; border-top: 1px dashed var(--border); padding-top: 4px; }
+/* three or more panels: small multiples in a grid (three across, two on a tablet, one on a phone) */
+.card.panels-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; align-content: start; }
+.card.panels-grid > :not(.plot) { grid-column: 1 / -1; }
+.card.panels-grid .plot { height: 260px; margin-top: 10px; }
+.card.panels-grid.show-table .plot { display: none; }
 .visual { margin-top: 8px; overflow-x: auto; }
 .cf { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 .cf .stamp { font-size: 11.5px; color: var(--muted); }
@@ -240,6 +245,7 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   .grid { grid-template-columns: 1fr; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hdr .dates { text-align: left; width: 100%; }
+  .card.panels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   body { font-size: 14px; }
@@ -256,6 +262,8 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   .card.xtall .plot { height: 420px; }
   .card.panels-2 .plot, .card.panels-2.tall .plot { height: 200px; }
   .card.panels-2.xtall .plot { height: 240px; }
+  .card.panels-grid { grid-template-columns: minmax(0, 1fr); }
+  .card.panels-grid .plot { height: 250px; }
   .card { padding: 10px 10px 6px; }
   .card h2 { font-size: 14.5px; }
   .kpi .v { font-size: 22px; }
