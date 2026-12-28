@@ -221,6 +221,7 @@ input.num { border: 1px solid var(--border); background: var(--card); color: var
 .note-card { font-size: 14px; color: var(--text2); }
 .note-card p { margin: 6px 0; }
 .link-card { font-size: 14px; }
+.card.idx .when { font-weight: 700; }   /* front page: "Data changed <date>" on each dashboard's card */
 .card.flash { animation: flash 1.2s ease-out; }
 @keyframes flash { 0% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: none; } }
 .tblview { margin-top: 8px; display: none; }
@@ -318,7 +319,7 @@ table.dt a.tlink { color: var(--accent, var(--text)); font-weight: 600; text-dec
   <div>Long Beach Area Council · Long Beach Sea Base · Data changed <span id="fChanged">—</span> · Inbox sorted <span id="fSorted">—</span> · <span id="fPublished">—</span></div>
   <div style="margin-top:6px"><button class="btn" type="button" data-view-export="light">⤓ Export this view (PNG)</button> <button class="btn" type="button" data-view-export="dark">dark</button> <button class="btn" type="button" data-open-index=""># Chart index</button></div>
   <div id="repairNote" class="hidden" style="margin-top:6px;color:var(--warn)"></div>
-  <div style="margin-top:8px"><code>build 2026-12-28-3d60ed8a · core e6b2 bf62 e4b1 · data ebcc 3c36 d692 · Chart.js 4.4.0</code></div>
+  <div style="margin-top:8px"><code>build 2026-12-28-3d60ed8a · core 1c78 e544 545d · data ebcc 3c36 d692 · Chart.js 4.4.0</code></div>
 </footer>
 <script>/*!
  * Chart.js v4.4.0
